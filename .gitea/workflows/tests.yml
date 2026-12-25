@@ -1,0 +1,39 @@
+name: tests
+# Branches are tested once, through their PR; main on push. One shared runner.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  # A new push to a PR cancels its superseded run (common/homelab#66).
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Python in .python-version, which is what Renovate's "python docker
+      # tag" PRs change: so such a PR is tested on the Python it moves to.
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Install (exactly uv.lock, dev group included)
+        # --locked fails if pyproject.toml changed without re-locking. uv is
+        # pinned so a new release can't change how the lock is read.
+        run: |
+          python -m pip install uv==0.9.22
+          uv sync --locked --python "$(cat .python-version)"
+          .venv/bin/python -c 'import sys; v = "%d.%d" % sys.version_info[:2]; w = open(".python-version").read().strip(); assert v == w, (v, w)'
+
+      - name: Import the package
+        run: .venv/bin/python -c 'import sr_harness'
+
+      - name: Run tests
+        run: .venv/bin/python -m pytest -q
