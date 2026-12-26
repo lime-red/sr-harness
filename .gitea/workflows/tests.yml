@@ -16,7 +16,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The Python in .python-version, which is what Renovate's "python docker
       # tag" PRs change: so such a PR is tested on the Python it moves to.
